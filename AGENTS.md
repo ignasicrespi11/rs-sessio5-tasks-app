@@ -8,6 +8,7 @@
 
 ## Comandes de Desenvolupament
 - Executar aplicació: `python3 src/tasks_app.py <add|list|edit|complete> [opcions]`
+- Modes de llistat: `list`, `list --summary`, `list --subject <assignatura>`, `list --keyword <paraula>`
 - Executar tots els tests: `python3 -m pytest test`
 - Executar test únic: `python3 -m pytest test/test_tasks_app.py`
 

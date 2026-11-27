@@ -12,6 +12,8 @@ except ModuleNotFoundError:
 
 FORMA_DATA = re.compile(r"\d{4}-\d{2}-\d{2}")
 ESTATS_VALID = ("pendent", "completada")
+AVIS_CADUCADA = " [CADUCADA]"
+AVIS_URGENT = " [URGENT]"
 
 
 def es_data_valida(data: str) -> bool:
@@ -123,16 +125,66 @@ def avis_data_limit(tasca: Task) -> str:
         return ""
     avui = date.today()
     if limit < avui:
-        return " [CADUCADA]"
+        return AVIS_CADUCADA
     if limit <= avui + timedelta(days=6):
-        return " [URGENT]"
+        return AVIS_URGENT
     return ""
 
 
-def llistar_tasques() -> None:
+def resum_tasques(tasques: list[Task]) -> None:
+    pendents = sum(1 for tasca in tasques if tasca.estat == "pendent")
+    completades = sum(1 for tasca in tasques if tasca.estat == "completada")
+    caducades = 0
+    urgents = 0
+    for tasca in tasques:
+        avis = avis_data_limit(tasca)
+        if avis == AVIS_CADUCADA:
+            caducades += 1
+        elif avis == AVIS_URGENT:
+            urgents += 1
+    print(f"Total de tasques: {len(tasques)}")
+    print(f"Pendents: {pendents}")
+    print(f"Completades: {completades}")
+    print(f"Caducades: {caducades}")
+    print(f"Urgents: {urgents}")
+
+
+def filtrar_per_assignatura(tasques: list[Task], assignatura: str) -> list[Task]:
+    return [
+        tasca
+        for tasca in tasques
+        if tasca.assignatura.casefold() == assignatura.casefold()
+    ]
+
+
+def filtrar_per_paraula_clau(tasques: list[Task], paraula: str) -> list[Task]:
+    return [
+        tasca for tasca in tasques if paraula.casefold() in tasca.titol.casefold()
+    ]
+
+
+def llistar_tasques(
+    resum: bool = False,
+    assignatura: str | None = None,
+    paraula_clau: str | None = None,
+) -> None:
+    amb_filtres = assignatura is not None or paraula_clau is not None
+    if resum and amb_filtres:
+        print("Error: l'opció --summary no es pot combinar amb altres filtres")
+        return
     tasques = carregar_tasques()
+    if assignatura is not None:
+        tasques = filtrar_per_assignatura(tasques, assignatura)
+    if paraula_clau is not None:
+        tasques = filtrar_per_paraula_clau(tasques, paraula_clau)
+    if resum:
+        resum_tasques(tasques)
+        return
     if not tasques:
-        print("Registre de tasques buit.")
+        if amb_filtres:
+            print("Cap tasca coincideix amb els filtres indicats.")
+        else:
+            print("Registre de tasques buit.")
         return
     for tasca in tasques:
         linia = (
@@ -161,7 +213,10 @@ def main() -> None:
         "complete", help="Marca una tasca com a completada."
     )
     completar.add_argument("--id", type=int, required=True, help="ID de la tasca.")
-    subcomandes.add_parser("list", help="Mostra totes les tasques.")
+    llista = subcomandes.add_parser("list", help="Mostra totes les tasques.")
+    llista.add_argument("--summary", action="store_true", help="Mostra un resum.")
+    llista.add_argument("--subject", help="Filtra per assignatura.")
+    llista.add_argument("--keyword", help="Filtra per paraula clau del títol.")
     args = parser.parse_args()
     if args.comanda == "add":
         afegir_tasca(args.title, args.subject, args.due)
@@ -170,7 +225,7 @@ def main() -> None:
     elif args.comanda == "complete":
         completar_tasca(args.id)
     elif args.comanda == "list":
-        llistar_tasques()
+        llistar_tasques(args.summary, args.subject, args.keyword)
 
 
 if __name__ == "__main__":

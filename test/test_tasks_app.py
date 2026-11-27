@@ -70,6 +70,53 @@ def preparar_tasca_amb_data(projecte, data_limit, estat="pendent"):
     )
 
 
+def preparar_registre_v3(projecte):
+    avui = date.today()
+    fitxer_tasques(projecte).write_text(
+        json.dumps(
+            [
+                {
+                    "id": 1,
+                    "titol": "Pràctica 1",
+                    "assignatura": "RS",
+                    "estat": "pendent",
+                    "data_limit": (avui - timedelta(days=2)).isoformat(),
+                },
+                {
+                    "id": 2,
+                    "titol": "Pràctica 2",
+                    "assignatura": "RS",
+                    "estat": "pendent",
+                    "data_limit": (avui + timedelta(days=3)).isoformat(),
+                },
+                {
+                    "id": 3,
+                    "titol": "Examen parcial",
+                    "assignatura": "SO",
+                    "estat": "completada",
+                    "data_limit": (avui - timedelta(days=5)).isoformat(),
+                },
+                {
+                    "id": 4,
+                    "titol": "Lliurament final",
+                    "assignatura": "GP",
+                    "estat": "pendent",
+                    "data_limit": (avui + timedelta(days=20)).isoformat(),
+                },
+                {
+                    "id": 5,
+                    "titol": "Llegir apunts",
+                    "assignatura": "SO",
+                    "estat": "pendent",
+                    "data_limit": None,
+                },
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+
 def test_gs01_creacio_correcta(projecte):
     resultat = executar(projecte, "add", "--title", "Pràctica 1", "--subject", "RS")
 
@@ -291,4 +338,109 @@ def test_gs17_tasca_completada_sense_avisos(projecte):
     assert resultat.returncode == 0
     assert resultat.stdout.strip() == (
         f"[1] Pràctica 3 (RS) - estat: completada - data límit: {data}"
+    )
+
+
+def test_gs18_resum_registre_amb_tasques(projecte):
+    preparar_registre_v3(projecte)
+
+    resultat = executar(projecte, "list", "--summary")
+
+    assert resultat.returncode == 0
+    assert resultat.stdout.strip().splitlines() == [
+        "Total de tasques: 5",
+        "Pendents: 4",
+        "Completades: 1",
+        "Caducades: 1",
+        "Urgents: 1",
+    ]
+
+
+def test_gs19_resum_registre_buit(projecte):
+    resultat = executar(projecte, "list", "--summary")
+
+    assert resultat.returncode == 0
+    assert resultat.stdout.strip().splitlines() == [
+        "Total de tasques: 0",
+        "Pendents: 0",
+        "Completades: 0",
+        "Caducades: 0",
+        "Urgents: 0",
+    ]
+
+
+def test_gs20_llistat_filtrat_per_assignatura(projecte):
+    preparar_registre_v3(projecte)
+    avui = date.today()
+
+    resultat = executar(projecte, "list", "--subject", "RS")
+
+    assert resultat.returncode == 0
+    assert resultat.stdout.strip().splitlines() == [
+        f"[1] Pràctica 1 (RS) - estat: pendent - data límit: "
+        f"{(avui - timedelta(days=2)).isoformat()} [CADUCADA]",
+        f"[2] Pràctica 2 (RS) - estat: pendent - data límit: "
+        f"{(avui + timedelta(days=3)).isoformat()} [URGENT]",
+    ]
+
+
+def test_gs21_filtre_assignatura_sense_distingir_maiuscules(projecte):
+    preparar_registre_v3(projecte)
+    avui = date.today()
+
+    resultat = executar(projecte, "list", "--subject", "so")
+
+    assert resultat.returncode == 0
+    assert resultat.stdout.strip().splitlines() == [
+        f"[3] Examen parcial (SO) - estat: completada - data límit: "
+        f"{(avui - timedelta(days=5)).isoformat()}",
+        "[5] Llegir apunts (SO) - estat: pendent",
+    ]
+
+
+def test_gs22_llistat_filtrat_per_paraula_clau(projecte):
+    preparar_registre_v3(projecte)
+    avui = date.today()
+
+    resultat = executar(projecte, "list", "--keyword", "pràctica")
+
+    assert resultat.returncode == 0
+    assert resultat.stdout.strip().splitlines() == [
+        f"[1] Pràctica 1 (RS) - estat: pendent - data límit: "
+        f"{(avui - timedelta(days=2)).isoformat()} [CADUCADA]",
+        f"[2] Pràctica 2 (RS) - estat: pendent - data límit: "
+        f"{(avui + timedelta(days=3)).isoformat()} [URGENT]",
+    ]
+
+
+def test_gs23_combinacio_de_filtres(projecte):
+    preparar_registre_v3(projecte)
+    avui = date.today()
+
+    resultat = executar(projecte, "list", "--subject", "RS", "--keyword", "2")
+
+    assert resultat.returncode == 0
+    assert resultat.stdout.strip() == (
+        f"[2] Pràctica 2 (RS) - estat: pendent - data límit: "
+        f"{(avui + timedelta(days=3)).isoformat()} [URGENT]"
+    )
+
+
+def test_gs24_filtre_sense_resultats(projecte):
+    preparar_registre_v3(projecte)
+
+    resultat = executar(projecte, "list", "--subject", "TDIW")
+
+    assert resultat.returncode == 0
+    assert resultat.stdout.strip() == "Cap tasca coincideix amb els filtres indicats."
+
+
+def test_gs25_resum_combinat_amb_filtre(projecte):
+    preparar_registre_v3(projecte)
+
+    resultat = executar(projecte, "list", "--summary", "--subject", "RS")
+
+    assert resultat.returncode == 0
+    assert resultat.stdout.strip() == (
+        "Error: l'opció --summary no es pot combinar amb altres filtres"
     )

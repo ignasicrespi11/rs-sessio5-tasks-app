@@ -25,3 +25,18 @@ Objectiu: Ampliar Tasks_app segons la v2.0 de SPECIFICATIONS.md (US-03 a US-06).
 - [x] Tasca 2.9: Ampliar el comandament `list` per mostrar la data límit i els avisos `[CADUCADA]` i `[URGENT]`. (Requisits RF-14, RF-15, RF-16)
 - [x] Tasca 2.10: Afegir a `test/test_tasks_app.py` els escenaris GS-14 a GS-17, amb dates relatives a la data actual.
 - [x] Tasca 2.11: Validar que tots els tests passen (`python3 -m pytest test`), incloent-hi els escenaris v1.0 (GS-01 a GS-17).
+
+## Increment 3: Modes de llistat (resum i filtres)
+Objectiu: Ampliar el comandament `list` segons la v3.0 de SPECIFICATIONS.md (US-07 a US-09).
+
+### Tasques d'Execució:
+- [x] Tasca 3.1: Implementar l'opció `--summary` del comandament `list`. (Requisits RF-17, RF-18)
+- [x] Tasca 3.2: Afegir a `test/test_tasks_app.py` els escenaris GS-18 i GS-19.
+- [x] Tasca 3.3: Implementar l'opció `--subject` del comandament `list`. (Requisits RF-19, RF-24)
+- [x] Tasca 3.4: Afegir a `test/test_tasks_app.py` els escenaris GS-20 i GS-21.
+- [x] Tasca 3.5: Implementar l'opció `--keyword` del comandament `list`. (Requisits RF-20, RF-24)
+- [x] Tasca 3.6: Afegir a `test/test_tasks_app.py` l'escenari GS-22.
+- [x] Tasca 3.7: Implementar la combinació de filtres, el missatge sense resultats i l'error de `--summary` combinat. (Requisits RF-21, RF-22, RF-23)
+- [x] Tasca 3.8: Afegir a `test/test_tasks_app.py` els escenaris GS-23 a GS-25.
+- [x] Tasca 3.9: Omplir `data/tasks.json` amb un mínim de 6 tasques d'exemple (diverses assignatures, estats pendent i completada, amb i sense data límit) per al lliurament. (Requisit RF-01)
+- [x] Tasca 3.10: Validar que tots els tests passen (`python3 -m pytest test`), incloent-hi els escenaris GS-01 a GS-25.

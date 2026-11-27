@@ -12,5 +12,45 @@
     "assignatura": "SO",
     "estat": "pendent",
     "data_limit": "2026-12-20"
+  },
+  {
+    "id": 3,
+    "titol": "Examen final",
+    "assignatura": "SO",
+    "estat": "completada",
+    "data_limit": "2026-11-20"
+  },
+  {
+    "id": 4,
+    "titol": "Lliurament final",
+    "assignatura": "GP",
+    "estat": "pendent",
+    "data_limit": "2026-12-15"
+  },
+  {
+    "id": 5,
+    "titol": "Llegir apunts",
+    "assignatura": "RS",
+    "estat": "pendent"
+  },
+  {
+    "id": 6,
+    "titol": "Resum de teoria",
+    "assignatura": "TDIW",
+    "estat": "completada"
+  },
+  {
+    "id": 7,
+    "titol": "Pràctica 2",
+    "assignatura": "RS",
+    "estat": "pendent",
+    "data_limit": "2026-11-29"
+  },
+  {
+    "id": 8,
+    "titol": "Qüestionari tema 3",
+    "assignatura": "SO",
+    "estat": "pendent",
+    "data_limit": "2026-11-25"
   }
 ]

@@ -1,10 +1,11 @@
-# SPECIFICATIONS.md — Sistema Tasks_app (v2.0)
+# SPECIFICATIONS.md — Sistema Tasks_app (v3.0)
 
 ## 0. Historial de versions
 | Versió | Sprint   | Elements incorporats |
 |--------|----------|----------------------|
 | v1.0   | Sprint 1 | US-01, US-02 · RF-01 a RF-04 · GS-01 a GS-03 (afegir i llistar tasques) |
 | v2.0   | Sprint 2 | US-03 a US-06 · RF-05 a RF-16 · RNF-01 · GS-04 a GS-17 (data límit, modificar, completar, avisos CADUCADA/URGENT) |
+| v3.0   | Sprint 3 | US-07 a US-09 · RF-17 a RF-24 · GS-18 a GS-25 (modes de llistat: resum, filtre per assignatura, filtre per paraula clau) |
 
 ## 1. Visió General
 Tasks_app és una eina CLI lleugera per ajudar als estudiants a gestionar les seves tasques acadèmiques diàries.
@@ -19,6 +20,11 @@ Tasks_app és una eina CLI lleugera per ajudar als estudiants a gestionar les se
 - US-04: Com a estudiant, vull modificar qualsevol atribut d'una tasca a partir del seu ID per tal de corregir els errors que hagi comès en registrar-la.
 - US-05: Com a estudiant, vull marcar una tasca com a completada per tal de distingir la feina feta de la feina pendent.
 - US-06: Com a estudiant, vull que el llistat m'avisi de les tasques caducades i urgents per tal de prioritzar la feina més imminent.
+
+### v3.0
+- US-07: Com a estudiant, vull veure un resum amb el nombre de tasques totals, pendents, completades, caducades i urgents per tal de conèixer d'un cop d'ull l'estat de la meva feina.
+- US-08: Com a estudiant, vull llistar només les tasques d'una assignatura per tal de centrar-me en una matèria concreta.
+- US-09: Com a estudiant, vull llistar només les tasques que continguin una paraula clau al títol per tal de trobar ràpidament una tasca concreta.
 
 ## 3. Model de Dades (Mermaid)
 ```mermaid
@@ -64,7 +70,28 @@ classDiagram
 - RF-15: Si una tasca té l'estat `pendent` i la seva data límit és anterior a la data actual, el sistema tasks_app ha d'afegir el text ` [CADUCADA]` al final de la seva línia del llistat.
 - RF-16: Si una tasca té l'estat `pendent` i la seva data límit està entre la data actual (inclosa) i 6 dies després de la data actual (inclòs), el sistema tasks_app ha d'afegir el text ` [URGENT]` al final de la seva línia del llistat.
 
-### 4.3 Requisits no funcionals v2.0
+### 4.3 Requisits funcionals v3.0
+
+**Resum del registre (US-07)**
+- RF-17: El sistema tasks_app ha de proveir a l'estudiant la capacitat de visualitzar un resum del registre de tasques mitjançant el comandament `list --summary`, mostrant per pantalla exactament les línies següents:
+  ```
+  Total de tasques: <n>
+  Pendents: <n>
+  Completades: <n>
+  Caducades: <n>
+  Urgents: <n>
+  ```
+- RF-18: En calcular el resum, el sistema tasks_app ha de comptar com a caducades i com a urgents només les tasques amb estat `pendent` que compleixin les condicions de RF-15 i RF-16, respectivament.
+
+**Filtres de llistat (US-08, US-09)**
+- RF-19: El sistema tasks_app ha de proveir a l'estudiant la capacitat de visualitzar només les tasques d'una assignatura mitjançant el comandament `list --subject <assignatura>`, sense distingir entre majúscules i minúscules en la comparació del nom de l'assignatura.
+- RF-20: El sistema tasks_app ha de proveir a l'estudiant la capacitat de visualitzar només les tasques el títol de les quals contingui una paraula clau mitjançant el comandament `list --keyword <paraula>`, sense distingir entre majúscules i minúscules.
+- RF-21: Si l'estudiant indica alhora les opcions `--subject` i `--keyword`, el sistema tasks_app ha de mostrar només les tasques que compleixin les dues condicions.
+- RF-22: Si cap tasca compleix els filtres indicats, el sistema tasks_app ha de mostrar per pantalla el missatge `Cap tasca coincideix amb els filtres indicats.`
+- RF-23: Si l'estudiant combina l'opció `--summary` amb `--subject` o amb `--keyword`, el sistema tasks_app ha de mostrar per pantalla el missatge `Error: l'opció --summary no es pot combinar amb altres filtres`.
+- RF-24: El sistema tasks_app ha de mostrar les tasques filtrades amb el mateix format i els mateixos avisos que el comandament list (RF-14, RF-15 i RF-16).
+
+### 4.4 Requisits no funcionals v2.0
 - RNF-01: El sistema tasks_app ha de ser capaç de llegir fitxers `data/tasks.json` creats amb la v1.0 (sense l'atribut data_limit), tractant aquestes tasques com a tasques sense data límit.
 
 ## 5. Criteris d'acceptació i proves (Gherkin scenarios)
@@ -179,3 +206,63 @@ Per als escenaris GS-06 a GS-13, el fitxer `data/tasks.json` conté inicialment:
   Atès que el fitxer `data/tasks.json` conté la tasca `[1] Pràctica 3 (RS)` completada amb data límit `<avui - 1>`
   quan l'estudiant executa `python src/tasks_app.py list`
   aleshores el sistema mostra `[1] Pràctica 3 (RS) - estat: completada - data límit: <avui - 1>` sense `[CADUCADA]` ni `[URGENT]`.
+
+### 5.3 Escenaris v3.0
+Per als escenaris GS-18 i GS-20 a GS-25, el fitxer `data/tasks.json` conté inicialment:
+    | id | títol            | assignatura | estat      | data_limit |
+    | 1  | Pràctica 1       | RS          | pendent    | <avui - 2> |
+    | 2  | Pràctica 2       | RS          | pendent    | <avui + 3> |
+    | 3  | Examen parcial   | SO          | completada | <avui - 5> |
+    | 4  | Lliurament final | GP          | pendent    | <avui + 20> |
+    | 5  | Llegir apunts    | SO          | pendent    | null       |
+
+- GS-18: Resum d'un registre amb tasques (RF-17, RF-18)
+  Atès que el fitxer `data/tasks.json` conté les tasques de la taula inicial
+  quan l'estudiant executa `python src/tasks_app.py list --summary`
+  aleshores el sistema mostra per pantalla:
+    "Total de tasques: 5"
+    "Pendents: 4"
+    "Completades: 1"
+    "Caducades: 1"
+    "Urgents: 1"
+
+- GS-19: Resum d'un registre buit (RF-17)
+  Atès que la base de dades JSON no conté encara tasques
+  quan l'estudiant executa `python src/tasks_app.py list --summary`
+  aleshores el sistema mostra `Total de tasques: 0`
+  i mostra el valor `0` a les línies de pendents, completades, caducades i urgents.
+
+- GS-20: Llistat filtrat per assignatura (RF-19, RF-24)
+  Atès que el fitxer `data/tasks.json` conté les tasques de la taula inicial
+  quan l'estudiant executa `python src/tasks_app.py list --subject RS`
+  aleshores el sistema mostra per pantalla:
+    "[1] Pràctica 1 (RS) - estat: pendent - data límit: <avui - 2> [CADUCADA]"
+    "[2] Pràctica 2 (RS) - estat: pendent - data límit: <avui + 3> [URGENT]"
+  i no mostra cap tasca d'altres assignatures.
+
+- GS-21: Filtre per assignatura sense distingir majúscules (RF-19)
+  Atès que el fitxer `data/tasks.json` conté les tasques de la taula inicial
+  quan l'estudiant executa `python src/tasks_app.py list --subject so`
+  aleshores el sistema mostra per pantalla:
+    "[3] Examen parcial (SO) - estat: completada - data límit: <avui - 5>"
+    "[5] Llegir apunts (SO) - estat: pendent"
+
+- GS-22: Llistat filtrat per paraula clau (RF-20, RF-24)
+  Atès que el fitxer `data/tasks.json` conté les tasques de la taula inicial
+  quan l'estudiant executa `python src/tasks_app.py list --keyword pràctica`
+  aleshores el sistema mostra només les tasques amb ID 1 i 2.
+
+- GS-23: Combinació de filtres (RF-21)
+  Atès que el fitxer `data/tasks.json` conté les tasques de la taula inicial
+  quan l'estudiant executa `python src/tasks_app.py list --subject RS --keyword 2`
+  aleshores el sistema mostra només `[2] Pràctica 2 (RS) - estat: pendent - data límit: <avui + 3> [URGENT]`.
+
+- GS-24: Filtre sense resultats (RF-22)
+  Atès que el fitxer `data/tasks.json` conté les tasques de la taula inicial
+  quan l'estudiant executa `python src/tasks_app.py list --subject TDIW`
+  aleshores el sistema mostra `Cap tasca coincideix amb els filtres indicats.`
+
+- GS-25: Resum combinat amb un filtre (RF-23)
+  Atès que el fitxer `data/tasks.json` conté les tasques de la taula inicial
+  quan l'estudiant executa `python src/tasks_app.py list --summary --subject RS`
+  aleshores el sistema mostra `Error: l'opció --summary no es pot combinar amb altres filtres`.
