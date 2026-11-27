@@ -1,5 +1,8 @@
 import argparse
 import json
+import os
+import re
+from datetime import date, timedelta
 from pathlib import Path
 
 try:
@@ -7,18 +10,34 @@ try:
 except ModuleNotFoundError:
     from src.models import Task
 
-FITXER_TASQUES = Path("data/tasks.json")
+FORMA_DATA = re.compile(r"\d{4}-\d{2}-\d{2}")
+ESTATS_VALID = ("pendent", "completada")
+
+
+def es_data_valida(data: str) -> bool:
+    if not FORMA_DATA.fullmatch(data):
+        return False
+    try:
+        date.fromisoformat(data)
+    except ValueError:
+        return False
+    return True
+
+
+def ruta_fitxer() -> Path:
+    return Path(os.environ.get("TASKS_FILE", "data/tasks.json"))
 
 
 def assegurar_fitxer() -> None:
-    FITXER_TASQUES.parent.mkdir(parents=True, exist_ok=True)
-    if not FITXER_TASQUES.exists():
-        FITXER_TASQUES.write_text("[]\n", encoding="utf-8")
+    fitxer = ruta_fitxer()
+    fitxer.parent.mkdir(parents=True, exist_ok=True)
+    if not fitxer.exists():
+        fitxer.write_text("[]\n", encoding="utf-8")
 
 
 def carregar_tasques() -> list[Task]:
     assegurar_fitxer()
-    dades = json.loads(FITXER_TASQUES.read_text(encoding="utf-8"))
+    dades = json.loads(ruta_fitxer().read_text(encoding="utf-8"))
     return [Task.from_dict(registre) for registre in dades]
 
 
@@ -26,15 +45,88 @@ def desar_tasques(tasques: list[Task]) -> None:
     assegurar_fitxer()
     registres = [tasca.to_dict() for tasca in tasques]
     contingut = json.dumps(registres, ensure_ascii=False, indent=2)
-    FITXER_TASQUES.write_text(contingut + "\n", encoding="utf-8")
+    ruta_fitxer().write_text(contingut + "\n", encoding="utf-8")
 
 
-def afegir_tasca(titol: str, assignatura: str) -> None:
+def afegir_tasca(
+    titol: str, assignatura: str, data_limit: str | None = None
+) -> None:
+    if data_limit is not None and not es_data_valida(data_limit):
+        print("Error: la data límit ha de tenir el format YYYY-MM-DD")
+        return
     tasques = carregar_tasques()
     id_nou = max((tasca.id for tasca in tasques), default=0) + 1
-    tasques.append(Task(id_nou, titol, assignatura, "pendent"))
+    tasques.append(Task(id_nou, titol, assignatura, "pendent", data_limit))
     desar_tasques(tasques)
     print(f"Tasca [ID: {id_nou}] creada amb èxit")
+
+
+def modificar_tasca(
+    id_tasca: int,
+    titol: str | None = None,
+    assignatura: str | None = None,
+    data_limit: str | None = None,
+    estat: str | None = None,
+) -> None:
+    if titol is None and assignatura is None and data_limit is None and estat is None:
+        print("Error: cal indicar almenys un atribut a modificar")
+        return
+    if estat is not None and estat not in ESTATS_VALID:
+        print("Error: l'estat ha de ser 'pendent' o 'completada'")
+        return
+    if data_limit is not None and not es_data_valida(data_limit):
+        print("Error: la data límit ha de tenir el format YYYY-MM-DD")
+        return
+    if not ruta_fitxer().exists():
+        print(f"Error: no existeix cap tasca amb ID {id_tasca}")
+        return
+    tasques = carregar_tasques()
+    tasca = next((registre for registre in tasques if registre.id == id_tasca), None)
+    if tasca is None:
+        print(f"Error: no existeix cap tasca amb ID {id_tasca}")
+        return
+    if titol is not None:
+        tasca.titol = titol
+    if assignatura is not None:
+        tasca.assignatura = assignatura
+    if data_limit is not None:
+        tasca.data_limit = data_limit
+    if estat is not None:
+        tasca.estat = estat
+    desar_tasques(tasques)
+    print(f"Tasca [ID: {id_tasca}] modificada amb èxit")
+
+
+def completar_tasca(id_tasca: int) -> None:
+    if not ruta_fitxer().exists():
+        print(f"Error: no existeix cap tasca amb ID {id_tasca}")
+        return
+    tasques = carregar_tasques()
+    tasca = next((registre for registre in tasques if registre.id == id_tasca), None)
+    if tasca is None:
+        print(f"Error: no existeix cap tasca amb ID {id_tasca}")
+        return
+    if tasca.estat == "completada":
+        print(f"La tasca [ID: {id_tasca}] ja estava completada")
+        return
+    tasca.estat = "completada"
+    desar_tasques(tasques)
+    print(f"Tasca [ID: {id_tasca}] marcada com a completada")
+
+
+def avis_data_limit(tasca: Task) -> str:
+    if tasca.estat != "pendent" or tasca.data_limit is None:
+        return ""
+    try:
+        limit = date.fromisoformat(tasca.data_limit)
+    except ValueError:
+        return ""
+    avui = date.today()
+    if limit < avui:
+        return " [CADUCADA]"
+    if limit <= avui + timedelta(days=6):
+        return " [URGENT]"
+    return ""
 
 
 def llistar_tasques() -> None:
@@ -43,7 +135,13 @@ def llistar_tasques() -> None:
         print("Registre de tasques buit.")
         return
     for tasca in tasques:
-        print(f"[{tasca.id}] {tasca.titol} ({tasca.assignatura}) - estat: {tasca.estat}")
+        linia = (
+            f"[{tasca.id}] {tasca.titol} ({tasca.assignatura}) - estat: {tasca.estat}"
+        )
+        if tasca.data_limit is not None:
+            linia += f" - data límit: {tasca.data_limit}"
+        linia += avis_data_limit(tasca)
+        print(linia)
 
 
 def main() -> None:
@@ -52,10 +150,25 @@ def main() -> None:
     afegir = subcomandes.add_parser("add", help="Crea una nova tasca.")
     afegir.add_argument("--title", required=True, help="Títol de la tasca.")
     afegir.add_argument("--subject", required=True, help="Assignatura de la tasca.")
+    afegir.add_argument("--due", help="Data límit (YYYY-MM-DD).")
+    editor = subcomandes.add_parser("edit", help="Modifica una tasca.")
+    editor.add_argument("--id", type=int, required=True, help="ID de la tasca.")
+    editor.add_argument("--title", help="Nou títol de la tasca.")
+    editor.add_argument("--subject", help="Nova assignatura de la tasca.")
+    editor.add_argument("--due", help="Nova data límit (YYYY-MM-DD).")
+    editor.add_argument("--status", help="Nou estat (pendent o completada).")
+    completar = subcomandes.add_parser(
+        "complete", help="Marca una tasca com a completada."
+    )
+    completar.add_argument("--id", type=int, required=True, help="ID de la tasca.")
     subcomandes.add_parser("list", help="Mostra totes les tasques.")
     args = parser.parse_args()
     if args.comanda == "add":
-        afegir_tasca(args.title, args.subject)
+        afegir_tasca(args.title, args.subject, args.due)
+    elif args.comanda == "edit":
+        modificar_tasca(args.id, args.title, args.subject, args.due, args.status)
+    elif args.comanda == "complete":
+        completar_tasca(args.id)
     elif args.comanda == "list":
         llistar_tasques()
 

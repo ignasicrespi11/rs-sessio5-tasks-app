@@ -9,22 +9,28 @@ class Task:
     titol: str
     assignatura: str
     estat: str = "pendent"
+    data_limit: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        registre = {
             "id": self.id,
             "titol": self.titol,
             "assignatura": self.assignatura,
             "estat": self.estat,
         }
+        if self.data_limit is not None:
+            registre["data_limit"] = self.data_limit
+        return registre
 
     @classmethod
     def from_dict(cls, dades: dict[str, Any]) -> "Task":
+        limit = dades.get("data_limit")
         return cls(
             id=int(dades["id"]),
             titol=str(dades.get("titol", dades.get("title", ""))),
             assignatura=str(dades.get("assignatura", dades.get("subject", ""))),
             estat=str(dades.get("estat", dades.get("status", "pendent"))),
+            data_limit=str(limit) if limit is not None else None,
         )
 
     def to_json(self) -> str:
